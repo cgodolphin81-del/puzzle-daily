@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PuzzleDaily — Fresh Puzzles Every Day</title>
+<meta name="description" content="Free daily puzzles: word search, sudoku, crossword, math, trivia. New challenges every day!">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧩</text></svg>">
+</head>
+<body>
+<div class="header">
+  <h1>🧩 Puzzle<span>Daily</span></h1>
+  <div class="date" id="today-date"></div>
+</div>
+<div class="container">
+  <div class="streak-bar" id="streak-bar"></div>
+  <div class="puzzle-grid two-col">
+    <a class="card" href="puzzles/word-search.html">
+      <div class="emoji">🔤</div>
+      <h2>Word Search</h2>
+      <p>Find hidden words in today's themed grid</p>
+    </a>
+    <a class="card" href="puzzles/sudoku.html">
+      <div class="emoji">🔢</div>
+      <h2>Sudoku</h2>
+      <p>Classic number puzzle, 3 difficulties</p>
+    </a>
+    <a class="card" href="puzzles/crossword.html">
+      <div class="emoji">✏️</div>
+      <h2>Crossword</h2>
+      <p>Quick daily crossword challenge</p>
+    </a>
+    <a class="card" href="puzzles/math-puzzle.html">
+      <div class="emoji">🧮</div>
+      <h2>Math Puzzle</h2>
+      <p>Numbers, sequences & logic</p>
+    </a>
+    <a class="card" href="puzzles/trivia.html">
+      <div class="emoji">🧠</div>
+      <h2>Trivia</h2>
+      <p>10 daily questions — test your knowledge</p>
+    </a>
+  </div>
+  <div class="card text-center mt-1">
+    <p style="font-size:0.85rem;color:var(--text-light)">🔥 Play every day to build your streak! Puzzles reset at midnight UTC.</p>
+  </div>
+</div>
+<script src="script.js"></script>
+<script>
+document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+const bar = document.getElementById('streak-bar');
+const all = PD.getAllStreaks();
+let totalPlays = 0, bestStreak = 0;
+Object.values(all).forEach(s => { totalPlays += (s.totalPlays||0); bestStreak = Math.max(bestStreak, s.maxStreak||0); });
+// count today's completions
+let todayCount = 0;
+const today = PD.dateString();
+Object.values(all).forEach(s => { if(s.lastDate===today) todayCount++; });
+bar.innerHTML = `
+  <div class="streak-item"><div class="num">${todayCount}/5</div><div class="label">Today</div></div>
+  <div class="streak-item"><div class="num">${bestStreak}</div><div class="label">Best Streak</div></div>
+  <div class="streak-item"><div class="num">${totalPlays}</div><div class="label">Total Plays</div></div>
+`;
+</script>
+</body>
+</html>

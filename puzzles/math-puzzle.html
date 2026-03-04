@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Math Puzzle — PuzzleDaily</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="header">
+  <a href="../index.html" class="back">←</a>
+  <h1>🧮 Math Puzzle</h1>
+  <div class="date">Daily challenge</div>
+</div>
+<div class="container">
+  <div id="puzzles"></div>
+  <div class="answer-box" id="msg"></div>
+</div>
+<script src="../script.js"></script>
+<script>
+const rng = PD.dateSeed('math');
+
+function genSequence(rng) {
+  const types = ['add','mul','fib','square','alt'];
+  const type = types[Math.floor(rng()*types.length)];
+  let seq = [], answer, hint;
+  if(type==='add') {
+    const start = Math.floor(rng()*20)+1;
+    const step = Math.floor(rng()*10)+2;
+    for(let i=0;i<6;i++) seq.push(start+step*i);
+    answer = start+step*6;
+    hint = `Each number increases by ${step}`;
+  } else if(type==='mul') {
+    const start = Math.floor(rng()*5)+1;
+    const mul = Math.floor(rng()*3)+2;
+    let v=start;
+    for(let i=0;i<5;i++) { seq.push(v); v*=mul; }
+    answer=v;
+    hint=`Each number is multiplied by ${mul}`;
+  } else if(type==='fib') {
+    let a=Math.floor(rng()*5)+1, b=Math.floor(rng()*5)+1;
+    seq.push(a,b);
+    for(let i=0;i<4;i++) { const c=a+b; seq.push(c); a=b; b=c; }
+    answer=a+b;
+    hint='Each number is the sum of the previous two';
+  } else if(type==='square') {
+    const off = Math.floor(rng()*3);
+    for(let i=1;i<=6;i++) seq.push(i*i+off);
+    answer=7*7+off;
+    hint=off?`Perfect squares plus ${off}`:'Perfect squares';
+  } else {
+    const a=Math.floor(rng()*5)+1, b=Math.floor(rng()*5)+1;
+    const stepA=Math.floor(rng()*4)+2, stepB=Math.floor(rng()*4)+2;
+    seq=[a,b,a+stepA,b+stepB,a+stepA*2,b+stepB*2];
+    answer=a+stepA*3;
+    hint='Two alternating sequences';
+  }
+  return {seq, answer, hint, question: seq.join(', ') + ', ?'};
+}
+
+function genArithmetic(rng) {
+  const a=Math.floor(rng()*50)+10, b=Math.floor(rng()*30)+5;
+  const ops=['+','-','×'];
+  const op=ops[Math.floor(rng()*3)];
+  let answer;
+  if(op==='+') answer=a+b;
+  else if(op==='-') answer=a-b;
+  else answer=a*b;
+  return {question:`${a} ${op} ${b} = ?`, answer, hint:`Basic ${op==='×'?'multiplication':op==='+'?'addition':'subtraction'}`};
+}
+
+function genLogic(rng) {
+  const problems = [
+    {q:'I am a 2-digit number. My digits sum to {s}. My tens digit is {t}. What am I?', gen(rng){
+      const t=Math.floor(rng()*8)+1, u=Math.floor(rng()*9)+1;
+      return {params:{s:t+u,t}, answer:t*10+u, hint:'Ones digit = sum - tens digit'};
+    }},
+    {q:'If 3 cats catch 3 mice in 3 minutes, how many cats needed to catch {n} mice in {n} minutes?', gen(rng){
+      const n=Math.floor(rng()*10)*3+3;
+      return {params:{n}, answer:3, hint:'Each cat catches one mouse per 3 minutes'};
+    }},
+    {q:'A number doubled plus {a} equals {b}. What is the number?', gen(rng){
+      const x=Math.floor(rng()*30)+5, a=Math.floor(rng()*20)+1;
+      return {params:{a, b:x*2+a}, answer:x, hint:'(result - added) ÷ 2'};
+    }},
+    {q:'What is the next prime number after {p}?', gen(rng){
+      const primes=[2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71,73,79,83,89,97];
+      const i=Math.floor(rng()*(primes.length-1));
+      return {params:{p:primes[i]}, answer:primes[i+1], hint:'Check each number above for divisibility'};
+    }},
+  ];
+  const p = problems[Math.floor(rng()*problems.length)];
+  const data = p.gen(rng);
+  let q = p.q;
+  for(const [k,v] of Object.entries(data.params)) q = q.replaceAll('{'+k+'}', v);
+  return {question:q, answer:data.answer, hint:data.hint};
+}
+
+// Generate 3 puzzles
+const puzzles = [genSequence(rng), genArithmetic(rng), genLogic(rng)];
+const labels = ['🔢 Number Sequence', '➕ Arithmetic', '🧠 Logic Puzzle'];
+const container = document.getElementById('puzzles');
+
+puzzles.forEach((p,i) => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <h2>${labels[i]}</h2>
+    <div class="question-box">${p.question}</div>
+    <div style="display:flex;gap:0.5rem;justify-content:center;align-items:center;flex-wrap:wrap">
+      <input type="text" id="ans-${i}" placeholder="Your answer" style="padding:0.6rem 1rem;border:2px solid #E0E0E8;border-radius:50px;font-family:inherit;font-size:1rem;font-weight:600;width:140px;text-align:center;outline:none">
+      <button class="btn btn-primary btn-small" onclick="checkAnswer(${i})">Submit</button>
+      <button class="btn btn-warning btn-small" onclick="showHint(${i})">💡 Hint</button>
+      <button class="btn btn-secondary btn-small" onclick="reveal(${i})">Reveal</button>
+    </div>
+    <div class="answer-box" id="hint-${i}"></div>
+    <div class="answer-box" id="result-${i}"></div>
+  `;
+  container.appendChild(card);
+});
+
+let score = 0;
+function checkAnswer(i) {
+  const v = document.getElementById('ans-'+i).value.trim();
+  const res = document.getElementById('result-'+i);
+  if(+v === puzzles[i].answer) {
+    res.textContent='✅ Correct!'; res.style.background='var(--success)'; res.style.color='white';
+    score++;
+  } else {
+    res.textContent='❌ Try again!'; res.style.background='var(--secondary)'; res.style.color='white';
+  }
+  res.classList.add('show');
+  if(score===3) { PD.recordPlay('math',score); PD.celebrate(); }
+}
+function showHint(i) {
+  const h=document.getElementById('hint-'+i);
+  h.textContent='💡 '+puzzles[i].hint; h.style.background='var(--warning)'; h.style.color='var(--text)'; h.classList.add('show');
+}
+function reveal(i) {
+  const r=document.getElementById('result-'+i);
+  r.textContent='Answer: '+puzzles[i].answer; r.style.background='var(--primary)'; r.style.color='white'; r.classList.add('show');
+}
+</script>
+</body>
+</html>

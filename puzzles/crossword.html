@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crossword — PuzzleDaily</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="header">
+  <a href="../index.html" class="back">←</a>
+  <h1>✏️ Crossword</h1>
+  <div class="date">Daily mini crossword</div>
+</div>
+<div class="container">
+  <div class="info-bar">
+    <span class="timer" id="timer">00:00</span>
+    <button class="btn btn-success btn-small" onclick="checkCrossword()">✅ Check</button>
+  </div>
+  <div class="card text-center" id="grid-container"></div>
+  <div class="card clues" id="clues"></div>
+  <div class="answer-box" id="msg"></div>
+</div>
+<script src="../script.js"></script>
+<script>
+const WORD_BANK = [
+  {word:'APPLE',clue:'Red or green fruit'},
+  {word:'BRAVE',clue:'Showing courage'},
+  {word:'CLOUD',clue:'White fluffy sky formation'},
+  {word:'DANCE',clue:'Move to music'},
+  {word:'EARTH',clue:'Our planet'},
+  {word:'FLAME',clue:'Fire\'s visible part'},
+  {word:'GRAPE',clue:'Wine fruit'},
+  {word:'HOUSE',clue:'Place to live'},
+  {word:'IMAGE',clue:'A picture'},
+  {word:'JUICE',clue:'Fruit drink'},
+  {word:'KNIFE',clue:'Cutting tool'},
+  {word:'LEMON',clue:'Sour yellow citrus'},
+  {word:'MAGIC',clue:'Supernatural power'},
+  {word:'NIGHT',clue:'After sunset'},
+  {word:'OCEAN',clue:'Large body of salt water'},
+  {word:'PIANO',clue:'Musical keyboard instrument'},
+  {word:'QUEEN',clue:'Female monarch'},
+  {word:'RIVER',clue:'Flowing water body'},
+  {word:'STONE',clue:'A rock'},
+  {word:'TIGER',clue:'Striped big cat'},
+  {word:'UNDER',clue:'Below something'},
+  {word:'VOICE',clue:'Sound from speaking'},
+  {word:'WHEAT',clue:'Grain for bread'},
+  {word:'YACHT',clue:'Luxury boat'},
+  {word:'ZEBRA',clue:'Black and white animal'},
+  {word:'BLOOM',clue:'Flower opening'},
+  {word:'CHARM',clue:'Pleasing quality'},
+  {word:'DREAM',clue:'While you sleep'},
+  {word:'FROST',clue:'Ice crystals on surfaces'},
+  {word:'GHOST',clue:'Spooky spirit'},
+  {word:'HEART',clue:'It pumps blood'},
+  {word:'LIGHT',clue:'Opposite of dark'},
+  {word:'MOUSE',clue:'Small rodent'},
+  {word:'PEARL',clue:'Gem from an oyster'},
+  {word:'SMILE',clue:'Happy expression'},
+  {word:'TRAIN',clue:'Rail vehicle'},
+  {word:'GLOBE',clue:'Sphere of the world'},
+  {word:'BRAIN',clue:'Thinking organ'},
+  {word:'SPACE',clue:'Beyond the atmosphere'},
+  {word:'STORM',clue:'Severe weather'},
+];
+
+// Build a simple crossword: pick 5 words, arrange in a 7x7 grid
+// Strategy: place words horizontally and vertically with intersections
+const SIZE = 7;
+const rng = PD.dateSeed('crossword');
+const shuffled = PD.shuffle(WORD_BANK, rng);
+
+// Try to build a crossword
+let grid, placedWords, clueData;
+
+function buildCrossword() {
+  grid = Array.from({length:SIZE},()=>Array(SIZE).fill(null));
+  placedWords = [];
+  clueData = {across:[], down:[]};
+
+  // Place first word horizontally in middle
+  const w1 = shuffled[0];
+  const startC = Math.floor((SIZE-w1.word.length)/2);
+  const row = Math.floor(SIZE/2);
+  for(let i=0;i<w1.word.length;i++) grid[row][startC+i] = w1.word[i];
+  placedWords.push({...w1, dir:'across', r:row, c:startC});
+
+  // Try to place more words crossing existing ones
+  for(let wi=1; wi<shuffled.length && placedWords.length<5; wi++) {
+    const w = shuffled[wi];
+    let best = null;
+    // Try each cell in grid for intersection
+    for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) {
+      if(!grid[r][c]) continue;
+      const ch = grid[r][c];
+      const idx = w.word.indexOf(ch);
+      if(idx===-1) continue;
+      // Determine direction: if existing cell is from across word, place down and vice versa
+      const existingDir = placedWords.find(p => {
+        if(p.dir==='across') return r===p.r && c>=p.c && c<p.c+p.word.length;
+        return c===p.c && r>=p.r && r<p.r+p.word.length;
+      });
+      if(!existingDir) continue;
+      const newDir = existingDir.dir==='across' ? 'down' : 'across';
+      let sr, sc, ok=true;
+      if(newDir==='across') { sr=r; sc=c-idx; }
+      else { sr=r-idx; sc=c; }
+      if(sr<0||sc<0) continue;
+      for(let i=0;i<w.word.length;i++) {
+        const nr=newDir==='across'?sr:sr+i, nc=newDir==='across'?sc+i:sc;
+        if(nr>=SIZE||nc>=SIZE) { ok=false; break; }
+        if(grid[nr][nc] && grid[nr][nc]!==w.word[i]) { ok=false; break; }
+        // check adjacency conflicts (skip intersection point)
+        if(nr===r&&nc===c) continue;
+        if(grid[nr][nc]) continue;
+        // check neighbors perpendicular
+        if(newDir==='across') {
+          if(nr>0&&grid[nr-1][nc]) { ok=false; break; }
+          if(nr<SIZE-1&&grid[nr+1][nc]) { ok=false; break; }
+        } else {
+          if(nc>0&&grid[nr][nc-1]) { ok=false; break; }
+          if(nc<SIZE-1&&grid[nr][nc+1]) { ok=false; break; }
+        }
+      }
+      if(ok) { best = {word:w.word, clue:w.clue, dir:newDir, r:sr, c:sc}; break; }
+    }
+    if(best) {
+      for(let i=0;i<best.word.length;i++) {
+        const nr=best.dir==='across'?best.r:best.r+i;
+        const nc=best.dir==='across'?best.c+i:best.c;
+        grid[nr][nc] = best.word[i];
+      }
+      placedWords.push(best);
+    }
+  }
+
+  // Assign clue numbers
+  let num = 1;
+  const numbers = Array.from({length:SIZE},()=>Array(SIZE).fill(0));
+  placedWords.sort((a,b)=> a.r!==b.r ? a.r-b.r : a.c-b.c);
+  placedWords.forEach(pw => {
+    if(!numbers[pw.r][pw.c]) numbers[pw.r][pw.c] = num++;
+    pw.num = numbers[pw.r][pw.c];
+    if(pw.dir==='across') clueData.across.push(pw);
+    else clueData.down.push(pw);
+  });
+
+  return {grid, numbers, placedWords, clueData};
+}
+
+const cw = buildCrossword();
+const timerEl = PD.createTimer(document.getElementById('timer'));
+
+// Render
+const cont = document.getElementById('grid-container');
+const g = document.createElement('div');
+g.className = 'cw-grid';
+g.style.gridTemplateColumns = `repeat(${SIZE}, 1fr)`;
+for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) {
+  const cell = document.createElement('div');
+  cell.className = 'cw-cell';
+  if(grid[r][c]===null) {
+    cell.classList.add('black');
+  } else {
+    const inp = document.createElement('input');
+    inp.maxLength=1; inp.dataset.r=r; inp.dataset.c=c;
+    inp.addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/,'');
+      // auto advance
+      const next = e.target.parentElement.nextElementSibling;
+      if(next&&next.querySelector('input')&&e.target.value) next.querySelector('input').focus();
+    });
+    if(cw.numbers[r][c]) {
+      const n = document.createElement('span');
+      n.className='cw-num'; n.textContent=cw.numbers[r][c];
+      cell.appendChild(n);
+    }
+    cell.appendChild(inp);
+  }
+  g.appendChild(cell);
+}
+cont.appendChild(g);
+
+// Clues
+const cluesEl = document.getElementById('clues');
+let html = '<h3>Across</h3><ol>';
+cw.clueData.across.forEach(c => html+=`<li><strong>${c.num}.</strong> ${c.clue} (${c.word.length})</li>`);
+html += '</ol><h3>Down</h3><ol>';
+cw.clueData.down.forEach(c => html+=`<li><strong>${c.num}.</strong> ${c.clue} (${c.word.length})</li>`);
+html += '</ol>';
+cluesEl.innerHTML = html;
+
+function checkCrossword() {
+  const inputs = cont.querySelectorAll('input');
+  let correct=true, filled=true;
+  inputs.forEach(inp => {
+    const r=+inp.dataset.r, c=+inp.dataset.c;
+    if(!inp.value) { filled=false; return; }
+    if(inp.value !== grid[r][c]) { correct=false; inp.style.background='#FFE0E0'; }
+    else inp.style.background='#E0FFE0';
+  });
+  const msg = document.getElementById('msg');
+  if(!filled) { msg.textContent='Fill all squares first!'; msg.style.background='var(--warning)'; msg.style.color='var(--text)'; msg.classList.add('show'); return; }
+  if(correct) {
+    const secs = timerEl.stop();
+    msg.textContent=`🎉 Crossword complete in ${Math.floor(secs/60)}m ${secs%60}s!`;
+    msg.style.background='var(--success)'; msg.style.color='white';
+    msg.classList.add('show');
+    PD.recordPlay('crossword', secs);
+    PD.celebrate();
+  } else {
+    msg.textContent='Some letters are wrong (red).'; msg.style.background='var(--secondary)'; msg.style.color='white'; msg.classList.add('show');
+  }
+}
+</script>
+</body>
+</html>

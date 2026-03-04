@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word Search — PuzzleDaily</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="header">
+  <a href="../index.html" class="back">←</a>
+  <h1>🔤 Word Search</h1>
+  <div class="date" id="theme-label"></div>
+</div>
+<div class="container">
+  <div class="info-bar">
+    <span class="timer" id="timer">00:00</span>
+    <span id="found-count">0 / 0 found</span>
+  </div>
+  <div class="card text-center" id="grid-container"></div>
+  <div class="word-list" id="word-list"></div>
+  <div class="answer-box" id="win-msg">🎉 All words found! Great job!</div>
+</div>
+<script src="../script.js"></script>
+<script>
+const THEMES = {
+  animals: ['TIGER','EAGLE','SHARK','HORSE','WHALE','SNAKE','PANDA','ZEBRA','KOALA','BISON','CRANE','OTTER','MOOSE','RAVEN','CAMEL'],
+  countries: ['JAPAN','SPAIN','CHILE','EGYPT','INDIA','NEPAL','ITALY','KENYA','PERU','CUBA','GHANA','QATAR','TONGA','NAURU','SAMOA'],
+  food: ['PIZZA','SUSHI','BREAD','GRAPE','MANGO','STEAK','PASTA','SALAD','PEACH','OLIVE','CREPE','BAGEL','DONUT','CURRY','TACO'],
+  science: ['ATOM','CELL','GENE','ORBIT','LASER','PRISM','FORCE','WAVE','MASS','LIGHT','QUARK','PLASM','HELIX','VAPOR','ALLOY'],
+  sports: ['RUGBY','GOLF','TENNIS','SWIM','BOXING','JUDO','POLO','SURF','DIVE','FENCING','HOCKEY','CHESS','DARTS','KAYAK','LUGE']
+};
+const themeNames = Object.keys(THEMES);
+const rng = PD.dateSeed('wordsearch');
+const themeIdx = Math.floor(rng() * themeNames.length);
+const themeName = themeNames[themeIdx];
+const words = PD.pick(THEMES[themeName], 8, rng);
+document.getElementById('theme-label').textContent = 'Today\'s theme: ' + themeName.charAt(0).toUpperCase() + themeName.slice(1);
+
+const SIZE = 12;
+const DIRS = [[0,1],[1,0],[1,1],[-1,1],[0,-1],[-1,0],[-1,-1],[1,-1]];
+let grid = Array.from({length:SIZE}, ()=> Array(SIZE).fill(''));
+const placements = [];
+
+// Place words
+words.forEach(word => {
+  let placed = false;
+  for (let attempt = 0; attempt < 200 && !placed; attempt++) {
+    const dir = DIRS[Math.floor(rng()*DIRS.length)];
+    const r = Math.floor(rng()*SIZE), c = Math.floor(rng()*SIZE);
+    let ok = true;
+    const cells = [];
+    for (let i = 0; i < word.length; i++) {
+      const nr = r+dir[0]*i, nc = c+dir[1]*i;
+      if (nr<0||nr>=SIZE||nc<0||nc>=SIZE) { ok=false; break; }
+      if (grid[nr][nc] && grid[nr][nc]!==word[i]) { ok=false; break; }
+      cells.push([nr,nc]);
+    }
+    if (ok) {
+      cells.forEach(([r2,c2],i) => grid[r2][c2] = word[i]);
+      placements.push({word, cells});
+      placed = true;
+    }
+  }
+});
+
+// Fill empty
+const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+for (let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(!grid[r][c]) grid[r][c]=ALPHA[Math.floor(rng()*26)];
+
+// Render grid
+const cont = document.getElementById('grid-container');
+const table = document.createElement('div');
+table.className = 'ws-grid';
+table.style.gridTemplateColumns = `repeat(${SIZE}, 1fr)`;
+for (let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+  const d = document.createElement('div');
+  d.className = 'ws-cell';
+  d.textContent = grid[r][c];
+  d.dataset.r = r; d.dataset.c = c;
+  table.appendChild(d);
+}
+cont.appendChild(table);
+
+// Render word list
+const wl = document.getElementById('word-list');
+const placedWords = placements.map(p=>p.word);
+placedWords.forEach(w => {
+  const t = document.createElement('span');
+  t.className = 'word-tag';
+  t.textContent = w;
+  t.id = 'wt-'+w;
+  wl.appendChild(t);
+});
+
+document.getElementById('found-count').textContent = `0 / ${placedWords.length} found`;
+const timer = PD.createTimer(document.getElementById('timer'));
+const foundWords = new Set();
+
+// Selection
+let selecting = false, startCell = null, currentCells = [];
+function getCellEl(r,c) { return table.children[r*SIZE+c]; }
+function getCellsInLine(r1,c1,r2,c2) {
+  const dr = Math.sign(r2-r1), dc = Math.sign(c2-c1);
+  if(dr===0&&dc===0) return [[r1,c1]];
+  // must be straight line
+  const rdiff=Math.abs(r2-r1), cdiff=Math.abs(c2-c1);
+  if(rdiff!==0&&cdiff!==0&&rdiff!==cdiff) return [];
+  const len = Math.max(rdiff,cdiff);
+  const cells=[];
+  for(let i=0;i<=len;i++) cells.push([r1+dr*i,c1+dc*i]);
+  return cells;
+}
+
+function clearSelection() { currentCells.forEach(([r,c])=>{ const e=getCellEl(r,c); if(!e.classList.contains('found')) e.classList.remove('selecting'); }); currentCells=[]; }
+
+function getRC(e) {
+  const t = e.target.closest('.ws-cell');
+  if(!t) return null;
+  return [+t.dataset.r, +t.dataset.c];
+}
+
+table.addEventListener('pointerdown', e => {
+  const rc = getRC(e); if(!rc) return;
+  selecting = true; startCell = rc;
+  table.setPointerCapture(e.pointerId);
+  clearSelection();
+  currentCells = [rc];
+  getCellEl(rc[0],rc[1]).classList.add('selecting');
+});
+
+table.addEventListener('pointermove', e => {
+  if(!selecting) return;
+  // find cell under pointer
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  if(!el||!el.classList.contains('ws-cell')) return;
+  const r=+el.dataset.r, c=+el.dataset.c;
+  clearSelection();
+  currentCells = getCellsInLine(startCell[0],startCell[1],r,c);
+  currentCells.forEach(([r2,c2])=>getCellEl(r2,c2).classList.add('selecting'));
+});
+
+table.addEventListener('pointerup', e => {
+  if(!selecting) return;
+  selecting = false;
+  const selected = currentCells.map(([r,c])=>grid[r][c]).join('');
+  const reversed = selected.split('').reverse().join('');
+  let matchWord = null;
+  placedWords.forEach(w => { if((w===selected||w===reversed)&&!foundWords.has(w)) matchWord=w; });
+  if(matchWord) {
+    foundWords.add(matchWord);
+    currentCells.forEach(([r,c])=>{ getCellEl(r,c).classList.add('found'); getCellEl(r,c).classList.remove('selecting'); });
+    document.getElementById('wt-'+matchWord).classList.add('found');
+    document.getElementById('found-count').textContent = `${foundWords.size} / ${placedWords.length} found`;
+    if(foundWords.size === placedWords.length) {
+      const secs = timer.stop();
+      document.getElementById('win-msg').classList.add('show');
+      document.getElementById('win-msg').textContent = `🎉 All words found in ${Math.floor(secs/60)}m ${secs%60}s!`;
+      PD.recordPlay('wordsearch', secs);
+      PD.celebrate();
+    }
+  } else {
+    clearSelection();
+  }
+});
+</script>
+</body>
+</html>
